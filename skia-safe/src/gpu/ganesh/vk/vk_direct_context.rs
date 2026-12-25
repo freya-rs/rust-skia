@@ -1,9 +1,14 @@
 pub mod direct_contexts {
     //! Creates a Vulkan-backed [`crate::gpu::DirectContext`].
+    use std::sync::Arc;
+
     use skia_bindings as sb;
 
     use crate::{
-        gpu::{ContextOptions, DirectContext, vk},
+        gpu::{
+            ContextOptions, DirectContext, ProgramCache,
+            ganesh::program_cache::make_with_program_cache, vk,
+        },
         prelude::*,
     };
 
@@ -26,6 +31,18 @@ pub mod direct_contexts {
             drop(end_resolving);
             context
         }
+    }
+
+    /// Like [`make_vulkan`], with a cache retained until the native context is destroyed.
+    pub fn make_vulkan_with_program_cache<'a>(
+        backend_context: &vk::BackendContext,
+        options: impl Into<Option<&'a ContextOptions>>,
+        cache: Arc<dyn ProgramCache>,
+    ) -> Option<DirectContext> {
+        let _resolving = unsafe { backend_context.begin_resolving() };
+        make_with_program_cache(options.into(), cache, |options| unsafe {
+            sb::C_GrDirectContexts_MakeVulkan(backend_context.native.as_ptr() as _, options)
+        })
     }
 }
 

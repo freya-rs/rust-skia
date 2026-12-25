@@ -14,6 +14,7 @@ mod image_ganesh;
 mod mesh_ganesh;
 #[cfg(feature = "metal")]
 pub mod mtl;
+mod program_cache;
 mod recording_context;
 pub mod surface_ganesh;
 mod types;
@@ -32,6 +33,7 @@ pub mod images {
 pub mod meshes {
     pub use super::mesh_ganesh::*;
 }
+pub use program_cache::ProgramCache;
 pub use recording_context::*;
 pub use types::*;
 pub use yuva_backend_textures::*;

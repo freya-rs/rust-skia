@@ -1,9 +1,14 @@
 pub mod direct_contexts {
     //! Creates a GL-backed [`crate::gpu::DirectContext`].
+    use std::sync::Arc;
+
     use skia_bindings as sb;
 
     use crate::{
-        gpu::{ContextOptions, DirectContext, gl},
+        gpu::{
+            ContextOptions, DirectContext, ProgramCache,
+            ganesh::program_cache::make_with_program_cache, gl,
+        },
         prelude::*,
     };
 
@@ -17,6 +22,18 @@ pub mod direct_contexts {
                 interface.into().into_ptr(),
                 options.into().native_ptr_or_null(),
             )
+        })
+    }
+
+    /// Creates a GL context that retains `cache` until the native context is destroyed.
+    pub fn make_gl_with_program_cache<'a>(
+        interface: impl Into<gl::Interface>,
+        options: impl Into<Option<&'a ContextOptions>>,
+        cache: Arc<dyn ProgramCache>,
+    ) -> Option<DirectContext> {
+        let interface = interface.into();
+        make_with_program_cache(options.into(), cache, |options| unsafe {
+            sb::C_GrDirectContext_MakeGL(interface.into_ptr(), options)
         })
     }
 }

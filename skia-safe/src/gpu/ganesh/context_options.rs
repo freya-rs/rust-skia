@@ -209,4 +209,4 @@ impl ContextOptions {
 
 native_transmutable!(GrContextOptions, ContextOptions);
 
-// TODO: PersistentCache, ShaderErrorHandler
+// TODO: ShaderErrorHandler

@@ -1,7 +1,10 @@
 #include "bindings.h"
 
+#include <memory>
+
 #include "include/core/SkCanvas.h"
 #include "include/core/SkColorSpace.h"
+#include "include/core/SkData.h"
 #include "include/cpu/Recorder.h"
 #include "include/core/SkDrawable.h"
 #include "include/core/SkPicture.h"
@@ -155,6 +158,76 @@ extern "C" void C_GrDirectContext_directContextId(const GrDirectContext* self, G
 
 extern "C" void C_GrDirectContext_performDeferredCleanup(GrDirectContext* self, long msNotUsed, GrPurgeResourceOptions opts) {
     self->performDeferredCleanup(std::chrono::milliseconds(msNotUsed), opts);
+}
+
+class RustProgramCache final : public GrContextOptions::PersistentCache {
+public:
+    using Load = SkData* (*)(void*, const uint8_t*, size_t);
+    using Store = void (*)(void*, const uint8_t*, size_t, const uint8_t*, size_t);
+    using Drop = void (*)(void*);
+
+    RustProgramCache(GrContextOptions& options, void* context, Load load, Store store, Drop drop)
+            : fContext(context), fLoad(load), fStore(store), fDrop(drop),
+              fPreviousContext(options.fContextDeleteContext),
+              fPreviousProc(options.fContextDeleteProc) {
+        options.fPersistentCache = this;
+        options.fContextDeleteContext = this;
+        options.fContextDeleteProc = [](void* context) {
+            auto* cache = static_cast<RustProgramCache*>(context);
+            if (cache->fPreviousProc) {
+                cache->fPreviousProc(cache->fPreviousContext);
+            }
+            if (cache->fOwnedByContext) {
+                delete cache;
+            }
+        };
+    }
+
+    ~RustProgramCache() override { fDrop(fContext); }
+
+    sk_sp<SkData> load(const SkData& key) override {
+        return sk_sp<SkData>(fLoad(fContext, key.bytes(), key.size()));
+    }
+
+    void store(const SkData& key, const SkData& data, const SkString&) override {
+        this->store(key, data);
+    }
+
+    void store(const SkData& key, const SkData& data) override {
+        fStore(fContext, key.bytes(), key.size(), data.bytes(), data.size());
+    }
+
+    bool fOwnedByContext = false;
+
+private:
+    void* fContext;
+    Load fLoad;
+    Store fStore;
+    Drop fDrop;
+    GrDirectContextDestroyedContext fPreviousContext;
+    GrDirectContextDestroyedProc fPreviousProc;
+};
+
+extern "C" GrDirectContext* C_GrDirectContext_MakeWithProgramCache(
+        const GrContextOptions* options,
+        void* cacheContext,
+        SkData* (*load)(void*, const uint8_t*, size_t),
+        void (*store)(void*, const uint8_t*, size_t, const uint8_t*, size_t),
+        void (*drop)(void*),
+        void* factoryContext,
+        GrDirectContext* (*make)(void*, const GrContextOptions*)) {
+    GrContextOptions cachedOptions = options ? *options : GrContextOptions{};
+    auto cache = std::make_unique<RustProgramCache>(cachedOptions, cacheContext, load, store, drop);
+    auto* context = make(factoryContext, &cachedOptions);
+    // A failed factory can destroy a partial context before returning.
+    if (context) {
+        cache.release()->fOwnedByContext = true;
+    }
+    return context;
+}
+
+extern "C" GrDirectContext* C_GrDirectContext_MakeMock(const GrContextOptions* options) {
+    return GrDirectContext::MakeMock(nullptr, *options).release();
 }
 
 extern "C" void C_GrContextOptions_Construct(GrContextOptions* uninitialized) {

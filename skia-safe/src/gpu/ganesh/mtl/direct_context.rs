@@ -1,10 +1,15 @@
 pub mod direct_contexts {
     //! Creates a Metal-backed [`crate::gpu::DirectContext`].
 
+    use std::sync::Arc;
+
     use skia_bindings as sb;
 
     use crate::{
-        gpu::{ContextOptions, DirectContext, mtl},
+        gpu::{
+            ContextOptions, DirectContext, ProgramCache,
+            ganesh::program_cache::make_with_program_cache, mtl,
+        },
         prelude::*,
     };
 
@@ -19,6 +24,17 @@ pub mod direct_contexts {
     ) -> Option<DirectContext> {
         DirectContext::from_ptr(unsafe {
             sb::C_GrContext_MakeMetal(backend.native(), options.into().native_ptr_or_null())
+        })
+    }
+
+    /// Like [`make_metal`], with a cache retained until the native context is destroyed.
+    pub fn make_metal_with_program_cache<'a>(
+        backend: &mtl::BackendContext,
+        options: impl Into<Option<&'a ContextOptions>>,
+        cache: Arc<dyn ProgramCache>,
+    ) -> Option<DirectContext> {
+        make_with_program_cache(options.into(), cache, |options| unsafe {
+            sb::C_GrContext_MakeMetal(backend.native(), options)
         })
     }
 }

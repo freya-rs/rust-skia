@@ -21,7 +21,7 @@ pub mod vk;
 #[cfg(feature = "ganesh")]
 pub use ganesh::{
     BackendAPI, BackendFormat, BackendRenderTarget, BackendSemaphore, BackendTexture,
-    DirectContext, DirectContextId, DriverBugWorkarounds, FlushError, FlushInfo,
+    DirectContext, DirectContextId, DriverBugWorkarounds, FlushError, FlushInfo, ProgramCache,
     PurgeResourceOptions, RecordingContext, SemaphoresSubmitted, SubmitInfo, SurfaceOrigin,
     SyncCpu, YUVABackendTextureInfo, YUVABackendTextures, context_options::ContextOptions, images,
     meshes,
